@@ -10,8 +10,19 @@ desktop app, and tells your sessions when builds start and finish.
   also in a terminal.
 - **A toast** says when a build starts, passes or fails.
 - **Claude knows too.** Your next message carries what changed since the last one, and Claude can
-  look up the builds, or ask to be told when one finishes and carry on from there. Try "push this,
-  and fix it if the build fails".
+  look up the builds, or ask to be told when one finishes and carry on from there.
+
+## Things to try
+
+- **"How are my builds?"** Claude looks them up: the light, what is running, and the latest
+  results with links.
+- **"Push this, and fix it if the build fails."** Claude pushes, asks to be told when the build
+  finishes, and ends its turn. When the result comes in, the session picks up again by itself: a fix
+  if it failed, a word if it passed.
+- **"Why did the last build on main fail?"** Claude finds the failed build and its link, and can go
+  from there to the logs with whatever else you have given it.
+- **"Tell me whenever a docs build starts."** Claude keeps watching for builds with "docs" in their
+  name, and says so each time one starts, until you ask it to stop.
 
 ## Choosing what you hear about
 
@@ -56,24 +67,45 @@ To remove it:
 claude plugin uninstall greenlight@meddlingidiot
 ```
 
-## What it can see
+## What it does on your PC
 
 It reads what Greenlight already shows you: the light, and the names, results and links of your
-builds. It holds no tokens and contacts no server; Greenlight does the talking to your build servers.
-Build and branch names reach Claude as part of your conversation.
+builds. It holds no tokens, collects nothing for us, and makes no network requests of its own;
+Greenlight does the talking to your build servers. Everything it does is listed here.
 
-Greenlight leaves its latest news for the plugin in `%USERPROFILE%\.greenlight\claude`, and only
-while a Claude session with this plugin is open.
+- **Reads and writes in `%USERPROFILE%\.greenlight\claude`.** Greenlight leaves its latest news
+  there (`latest.json`, and `alive` while it runs), and only while a session keeps touching
+  `wanted`, which the plugin does about once a minute.
+- **Adds build news to your messages.** When builds have started or finished since your last
+  message, up to eight lines about them (name, branch, result, link) go along with it as context
+  for Claude. `/greenlight off` or `/greenlight only ...` limits this.
+- **Can send a message to wake a session.** When Claude has asked, with the `watch_builds` tool, to
+  be told about a build, the plugin submits a message in that session when it happens, so Claude
+  carries on without you. Nothing else starts a turn. Claude Code asks your permission for
+  `watch_builds` as for any tool.
+- **Runs Greenlight's helper, if it is there.** When a session starts or stops waiting for you, the
+  plugin runs `%USERPROFILE%\.greenlight\Greenlight.AgentHook.exe`, which Greenlight installs, and
+  passes it the session's id and the word waiting or answered, never what was asked. It is for the
+  crosswalk below. Without that file, nothing is run.
+- **Remembers your choice** of which builds you hear about, in Claude Code's own storage for the plugin.
+- **Adds two tools**, `builds` and `watch_builds`, and the `/greenlight` command.
+
+Build and branch names reach Claude as part of your conversation, so they go wherever your
+conversation goes. They come from your build servers: the plugin tells Claude to treat them as data.
 
 ## The crosswalk
 
 Greenlight has an experimental crosswalk for your desktop that shows whether Claude is busy or done.
 With this plugin it also flashes when Claude is waiting for you, at a permission prompt or a
-question, and stops when you answer. The plugin tells it a session's id and whether that session is
-waiting, never what was asked.
+question, and stops when you answer.
 
 To try it, open Greenlight's About page, then Developer tools, and switch on Claude Code. Then add
 Claude Code under Settings, AI Providers.
+
+## Help
+
+Questions and problems: [Greenlight support](https://meddlingidiot.com/greenlight/support), or
+[an issue](https://github.com/meddlingidiot/MeddlingIdiot.Greenlight.ClaudePlugin/issues) here.
 
 ## Working on it
 

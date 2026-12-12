@@ -1,11 +1,18 @@
 {
   "name": "meddlingidiot",
-  "owner": { "name": "Meddling Idiot Software", "url": "https://meddlingidiot.com" },
+  "owner": {
+    "name": "Meddling Idiot Software",
+    "url": "https://meddlingidiot.com"
+  },
+  "description": "Meddling Idiot Software's plugins for Claude Code",
   "plugins": [
     {
       "name": "greenlight",
       "source": "./",
-      "author": { "name": "Meddling Idiot Software", "url": "https://meddlingidiot.com" }
+      "author": {
+        "name": "Meddling Idiot Software",
+        "url": "https://meddlingidiot.com"
+      }
     }
   ]
 }
