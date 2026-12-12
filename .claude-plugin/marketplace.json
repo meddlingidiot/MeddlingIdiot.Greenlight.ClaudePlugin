@@ -1,5 +1,11 @@
 {
   "name": "meddlingidiot",
-  "owner": { "name": "Luke Lanphear" },
-  "plugins": [{ "name": "greenlight", "source": "./" }]
+  "owner": { "name": "Meddling Idiot Software", "url": "https://meddlingidiot.com" },
+  "plugins": [
+    {
+      "name": "greenlight",
+      "source": "./",
+      "author": { "name": "Meddling Idiot Software", "url": "https://meddlingidiot.com" }
+    }
+  ]
 }

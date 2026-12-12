@@ -202,6 +202,12 @@ const show = async ($: EngineInterface) => {
   await $.ui.open({ id: PANE, title: 'Greenlight', placement: 'widget' })
 }
 
+// Read when the full pane is first drawn. Without it the pane only lacks a picture.
+let mascot: Promise<string> | undefined
+
+const face = ($: EngineInterface) =>
+  (mascot ??= $.fs.read(`${$.plugin.root}/assets/mascot-small.png`, { as: 'bytes' }).then(file => file.base64, () => ''))
+
 export const register: Register = on => {
   // ── the session ───────────────────────────────────────────────────────────
 
@@ -356,6 +362,16 @@ export const register: Register = on => {
       return <Svg source={stoplight(light, isLive && state.isBuilding)} alt={`Stoplight: ${headline(state)}`} width={30} height={72} />
     }
 
+    const credit = async () => {
+      const words = <Text dimColor>Made by <Link href="https://meddlingidiot.com" label="Meddling Idiot Software" /></Text>
+      if (e.surface !== 'desktop') return words
+      const png = await face($)
+      if (png === '') return words
+      const { Image } = $.ui.resolve(e)
+      // The words beside it say whose face it is, also where only the alt is drawn.
+      return <Box gap={1} alignItems="center"><Image source={{ png }} columns={4} rows={2} alt=" " />{words}</Box>
+    }
+
     const row = (b: Build) => {
       const words = `${isRunning(b) ? '●' : isBad(b) ? '✗' : '✓'} ${nameOf(b)}${isRunning(b) ? '' : ` ${resultOf(b)}`}`
       return (
@@ -386,6 +402,7 @@ export const register: Register = on => {
             {state.recent.slice(0, 12).map(row)}
           </Box>
         )}
+        {!isSmall && await credit()}
       </Box>
     )
   })

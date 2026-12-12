@@ -15,6 +15,9 @@ const old = run({ id: 9, pipeline: 'Old', status: 'Completed', result: 'Succeede
 const snapshot = (status: string, builds: unknown[]) =>
   JSON.stringify({ t: 'snapshot', seq: 1, data: { status, isBuilding: builds.some(b => (b as { status: string }).status === 'InProgress'), reason: 'Because.', builds } })
 
+// One pixel.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
 /** Stands for Claude Code and for Greenlight, which writes what the test tells it to. */
 const stage = (on: On, kept: Record<string, unknown> = {}) => {
   on('store.get', (_, e) => ({ value: kept[e.key] }))
@@ -27,6 +30,7 @@ const stage = (on: On, kept: Record<string, unknown> = {}) => {
   const happened: string[] = []
   const wanted: number[] = []
   const files: Record<string, { text: string; at: number }> = {}
+  const pictures = { mascot: PNG }
 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: { command: 'greenlight' } }))
@@ -41,6 +45,7 @@ const stage = (on: On, kept: Record<string, unknown> = {}) => {
     return file ? { value: { kind: 'file', size: file.text.length, mtimeMs: file.at, isLink: false } } : { deny: 'ENOENT' }
   })
   on('fs.read', (_, e) => {
+    if (e.path.endsWith('mascot-small.png')) return pictures.mascot ? { value: { base64: pictures.mascot } } : { deny: 'ENOENT' }
     const file = files[e.path.split(/[\\/]/).pop()!]
     return file ? { value: file.text } : { deny: 'ENOENT' }
   })
@@ -68,7 +73,7 @@ const stage = (on: On, kept: Record<string, unknown> = {}) => {
     write('alive', '1')
     await look()
   }
-  return { said, toasts, prompts, opened, happened, wanted, clock, write, look, say }
+  return { pictures, said, toasts, prompts, opened, happened, wanted, clock, write, look, say }
 }
 
 const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
@@ -194,6 +199,36 @@ test('the stoplight follows Greenlight, on every surface', async ($, on) => {
     expect((await red.find({ type: 'Text', text: /^Build failed$/ }))?.text).toBe('Build failed')
     await red.unmount()
   }
+})
+
+test('the full pane says who made it, and the small one keeps its room for builds', async ($, on) => {
+  const { say } = stage(on)
+  await $.session.start(START)
+  await say(snapshot('Green', [old]))
+
+  for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
+    const full = await $.ui.mount({ ...PANE('dock'), surface })
+    expect(await full.find({ type: 'Text', text: /Made by/ })).toBeDefined()
+    expect((await full.find({ type: 'Image' })) !== undefined).toBe(surface === 'desktop')
+    await full.unmount()
+  }
+
+  const small = await $.ui.mount({ ...PANE('widget'), surface: 'desktop' })
+  expect(await small.find({ type: 'Text', text: /Made by/ })).toBeUndefined()
+  expect(await small.find({ type: 'Image' })).toBeUndefined()
+  await small.unmount()
+})
+
+test('without its picture the pane still draws', async ($, on) => {
+  const { pictures, say } = stage(on)
+  pictures.mascot = ''
+  await $.session.start(START)
+  await say(snapshot('Green', [old]))
+
+  const ui = await $.ui.mount({ ...PANE('dock'), surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Made by/ })).toBeDefined()
+  expect(await ui.find({ type: 'Image' })).toBeUndefined()
+  await ui.unmount()
 })
 
 test('the small light beside the message box', async ($, on) => {
