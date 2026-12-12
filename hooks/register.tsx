@@ -2,8 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionState } from 'claude-code'
 
 import type { Build, Now, Watch } from '../types'
-import { Memory, NEEDS, NOTHING, concerns, headline, isBad, isRunning, matches, nameOf, parse, report, resultOf, tell } from './builds'
-import type { BuildEvent } from './builds'
+import {
+  Memory, NEEDS, NOTHING, choose, concerns, describe, headline, isBad, isNews, isRunning, matches, nameOf, parse, report, resultOf, tell,
+} from './builds'
+import type { BuildEvent, Only } from './builds'
 import { COLOR, stoplight } from './stoplight'
 
 const PANE = 'stoplight'
@@ -26,10 +28,41 @@ const memory = new Memory()
 // What has happened since Claude was last told, newest last.
 let news: BuildEvent[] = []
 
+// Asked for by name, but Claude could not be woken for it: told whatever the person wants news of.
+let owed: BuildEvent[] = []
+
 // The session's watches. Kept here as well as in $.state, which outlives a reload of this module.
 let asked: Watch[] = []
 
 const line = (event: BuildEvent) => `- ${tell(event)}${event.build.webUrl ? ` (${event.build.webUrl})` : ''}`
+
+// ── what the person wants to hear ─────────────────────────────────────────
+
+const ONLY = 'only'
+const HOW = 'Say /greenlight off, /greenlight on, or /greenlight only and part of a project’s name, with commas between several.'
+
+// Asked for each time, as another session may have changed it.
+const wants = async ($: EngineInterface): Promise<Only> => {
+  const kept = await $.store.get(ONLY).catch(() => undefined)
+  return Array.isArray(kept) ? kept.map(String) : undefined
+}
+
+const change = async ($: EngineInterface, words: string): Promise<string> => {
+  const choice = choose(words)
+  if (!choice) return HOW
+
+  const { only } = choice
+  if (only === undefined) await $.store.delete(ONLY)
+  else await $.store.set(ONLY, only)
+
+  const unknown = (only ?? []).filter(name => !memory.knows(name))
+  return [
+    describe(only),
+    'That goes for all your sessions.',
+    unknown.length > 0 ? `No build has ${unknown.map(name => `“${name}”`).join(' or ')} in its name so far.` : '',
+    only === undefined ? '' : 'The light still follows every build, and Claude still hears about the ones it was asked to watch.',
+  ].filter(Boolean).join(' ')
+}
 
 // ── listening to Greenlight ───────────────────────────────────────────────
 
@@ -54,14 +87,16 @@ const hear = async ($: EngineInterface, line: string) => {
 }
 
 const announce = async ($: EngineInterface, events: BuildEvent[]) => {
-  news = [...news, ...events].slice(-30)
+  const only = await wants($)
+  const wished = events.filter(event => isNews(only, event.build))
+  news = [...news, ...wished].slice(-30)
 
-  for (const event of events.slice(0, 3)) {
+  for (const event of wished.slice(0, 3)) {
     const isFailure = event.kind === 'finished' && isBad(event.build)
     const mark = event.kind === 'started' ? '●' : isFailure ? '✗' : '✓'
     $.ui.toast(`${mark} ${tell(event)}`, { timeoutMs: isFailure ? 12000 : 5000 })
   }
-  if (events.length > 3) $.ui.toast(`and ${events.length - 3} more builds`)
+  if (wished.length > 3) $.ui.toast(`and ${wished.length - 3} more builds`)
 
   const wanted = events.filter(event => asked.some(watch => matches(watch, event)))
   if (wanted.length === 0) return
@@ -71,7 +106,7 @@ const announce = async ($: EngineInterface, events: BuildEvent[]) => {
   news = news.filter(event => !wanted.includes(event))
   $.prompt
     .submit({ text: `You asked to be told about builds. From Greenlight:\n${wanted.map(line).join('\n')}`, wait: false })
-    .catch(() => { news = [...wanted, ...news] }) // refused: then it goes with the next message instead
+    .catch(() => { owed = [...owed, ...wanted] }) // refused: then it goes with the next message instead
 }
 
 const LOOK = 1_500
@@ -174,7 +209,11 @@ export const register: Register = on => {
     const started = await next(e)
 
     asked = await read($, watches)
-    await $.command.register({ name: 'greenlight', description: 'Show the build stoplight beside the chat' })
+    await $.command.register({
+      name: 'greenlight',
+      description: 'Show the build stoplight beside the chat, or choose which builds you get news of',
+      argumentHint: '[off | on | only <project>, <project>]',
+    })
     await $.tool.register({
       name: 'builds',
       title: 'Builds',
@@ -210,19 +249,25 @@ export const register: Register = on => {
     return started
   })
 
-  on('command.run', { command: 'greenlight' }, async $ => {
+  on('command.run', { command: 'greenlight' }, async ($, e) => {
+    const words = e.args.trim()
+    if (words !== '') return { text: await change($, words) }
+
     await show($)
-    return { text: `${headline(await read($, now))}.` }
+    const only = await wants($)
+    return { text: `${headline(await read($, now))}.${only === undefined ? '' : ` ${describe(only)}`}` }
   })
 
   // ── telling Claude ────────────────────────────────────────────────────────
 
   // With the next message, so a session knows what changed without being woken for it.
-  on('prompt.submit', ($, e, next) => {
-    if (news.length === 0 || e.isMeta || e.command) return next(e)
+  on('prompt.submit', async ($, e, next) => {
+    if (news.length + owed.length === 0 || e.isMeta || e.command) return next(e)
 
-    const told = news.slice(-8)
-    news = []
+    const only = await wants($) // it may have been changed since the news came in
+    const told = [...owed, ...news.filter(event => isNews(only, event.build))].slice(-8)
+    news = owed = []
+    if (told.length === 0) return next(e)
     return next({
       ...e,
       context: [

@@ -13,6 +13,20 @@ desktop app, and tells your sessions when builds start and finish.
   look up the builds, or ask to be told when one finishes and carry on from there. Try "push this,
   and fix it if the build fails".
 
+## Choosing what you hear about
+
+News of every build is on to begin with. Type one of these in any session, and it goes for all of them,
+the open ones too:
+
+| | |
+|---|---|
+| `/greenlight off` | No toasts, and nothing added to your messages |
+| `/greenlight only hourglass, docs` | Only builds with one of these in their project or pipeline name |
+| `/greenlight on` | Every build again |
+
+The light and the pane follow every build either way. If you asked Claude to tell you when a build
+finishes, it still does. `/greenlight` on its own says when news is off or kept to some projects.
+
 ## What you need
 
 - Windows, with [Greenlight](https://meddlingidiot.com/greenlight) 1.0.52 or newer running on the

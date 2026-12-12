@@ -16,7 +16,10 @@ const snapshot = (status: string, builds: unknown[]) =>
   JSON.stringify({ t: 'snapshot', seq: 1, data: { status, isBuilding: builds.some(b => (b as { status: string }).status === 'InProgress'), reason: 'Because.', builds } })
 
 /** Stands for Claude Code and for Greenlight, which writes what the test tells it to. */
-const stage = (on: On) => {
+const stage = (on: On, kept: Record<string, unknown> = {}) => {
+  on('store.get', (_, e) => ({ value: kept[e.key] }))
+  on('store.set', (_, e) => { kept[e.key] = e.value; return { value: undefined } })
+  on('store.delete', (_, e) => { delete kept[e.key]; return { value: undefined } })
   const clock = mock.clock(on, { now: T0 })
   const toasts: string[] = []
   const prompts: { text: string; wait?: boolean; context?: readonly string[] }[] = []
@@ -267,6 +270,75 @@ test('the next message carries what changed, once', async ($, on) => {
   expect(prompts.map(p => p.text)).toEqual(['hello', 'again'])
   expect(prompts[0]!.context!.join()).toContain('CI on main passed (https://ci/1)')
   expect(prompts[1]!.context).toBe(undefined)
+})
+
+const type = async ($: Engine, args: string) =>
+  (await $.command.run({ command: 'greenlight', args, origin: TYPED.origin, presentation: { isFullscreen: false, columns: 80 } })).text
+
+test('news can be switched off, and what was asked for still comes', async ($, on) => {
+  const { say, toasts, prompts, happened } = stage(on)
+  await $.session.start(START)
+  await say(snapshot('Green', [old]))
+  expect(await type($, 'off')).toContain('Build news is off. That goes for all your sessions.')
+  expect(happened).toEqual(['open']) // changing it leaves the pane alone
+
+  await say(snapshot('Green', [old, run()]))
+  await $.prompt.submit({ text: 'hello', ...TYPED })
+  expect(toasts).toEqual([])
+  expect(prompts[0]!.context).toBe(undefined)
+  expect(await lightOf($)).toContain('CI on main')
+
+  await $.tool.call({ tool: 'mcp__greenlight__watch_builds' })
+  await say(snapshot('Red', [old, failed]))
+  expect(toasts).toEqual([])
+  expect(prompts[1]!.text).toContain('App / CI on main failed')
+
+  expect(await type($, 'ON')).toContain('Build news is on, for every project.')
+  await say(snapshot('Red', [old, failed, run({ id: 3 })]))
+  expect(toasts).toEqual(['● App / CI on main started building'])
+})
+
+test('news can be kept to some projects', async ($, on) => {
+  const { say, toasts, prompts } = stage(on)
+  await $.session.start(START)
+  await say(snapshot('Green', [old]))
+  const answer = await type($, 'only docs, Nowhere')
+  expect(answer).toContain('Build news is only about “docs” and “Nowhere”.')
+  expect(answer).toContain('No build has “docs” or “Nowhere” in its name so far.')
+
+  const builds = [run(), run({ id: 2, pipeline: 'Docs' }), run({ id: 3, project: 'Docs-site' })]
+  await say(snapshot('Green', [old, ...builds]))
+  expect(toasts).toEqual(['● App / Docs on main started building', '● Docs-site / CI on main started building'])
+  expect(await type($, 'only docs')).not.toContain('No build has')
+
+  await $.prompt.submit({ text: 'hello', ...TYPED })
+  expect(prompts[0]!.context!.join()).toContain('App / Docs on main')
+  expect(prompts[0]!.context!.join()).not.toContain('App / CI on main')
+})
+
+test('what another session chose counts here too, also for news that is already waiting', async ($, on) => {
+  const kept: Record<string, unknown> = { only: ['docs'] }
+  const { say, toasts, prompts, clock } = stage(on, kept)
+  await $.session.start(START)
+  await say(snapshot('Green', [old]))
+  await say(snapshot('Green', [old, run(), run({ id: 2, pipeline: 'Docs' })]))
+  expect(toasts).toEqual(['● App / Docs on main started building'])
+
+  kept.only = []
+  await $.prompt.submit({ text: 'hello', ...TYPED })
+  expect(prompts[0]!.context).toBe(undefined)
+
+  const shown = type($, '')
+  await clock.advance(250)
+  expect(await shown).toBe('2 builds running. Build news is off.')
+})
+
+test('words it does not know change nothing', async ($, on) => {
+  const kept = { only: ['docs'] }
+  stage(on, kept)
+  await $.session.start(START)
+  for (const words of ['only', 'only ,', 'quiet please']) expect(await type($, words)).toContain('Say /greenlight off')
+  expect(kept.only).toEqual(['docs'])
 })
 
 test('a session that asked is told, once, and nobody else is woken', async ($, on) => {

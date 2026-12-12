@@ -100,6 +100,11 @@ export class Memory {
     }
     return events
   }
+
+  /** Whether any build seen so far has this in its project or pipeline name. */
+  knows(part: string): boolean {
+    return [...this.known.values()].some(build => concerns(build, part, ''))
+  }
 }
 
 const RESULT: Record<string, string> = {
@@ -124,6 +129,29 @@ export const concerns = (build: Build, pipeline: string, branch: string) =>
 
 export const matches = (watch: Watch, { kind, build }: BuildEvent) =>
   (watch.when === 'both' || watch.when === kind) && concerns(build, watch.pipeline, watch.branch)
+
+/**
+ * Whose builds a person wants news of: parts of project or pipeline names. None means no news at all,
+ * and undefined is everybody's.
+ */
+export type Only = readonly string[] | undefined
+
+export const isNews = (only: Only, build: Build) => only === undefined || only.some(part => concerns(build, part, ''))
+
+/** Reads what was typed after /greenlight. Null is for words that mean nothing here. */
+export const choose = (words: string): { only: Only } | null => {
+  if (/^(on|all)$/i.test(words)) return { only: undefined }
+  if (/^(off|none)$/i.test(words)) return { only: [] }
+
+  const names = /^only\s+(.+)$/is.exec(words)?.[1]?.split(',').map(name => clean(name)).filter(Boolean) ?? []
+  return names.length > 0 ? { only: names } : null
+}
+
+export const describe = (only: Only): string => {
+  if (only === undefined) return 'Build news is on, for every project.'
+  if (only.length === 0) return 'Build news is off.'
+  return `Build news is only about ${only.map(name => `“${name}”`).join(' and ')}.`
+}
 
 /** The words beside the light. */
 export const headline = (now: Now): string => {
