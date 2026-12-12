@@ -1,0 +1,5 @@
+{
+  "name": "meddlingidiot",
+  "owner": { "name": "Luke Lanphear" },
+  "plugins": [{ "name": "greenlight", "source": "./" }]
+}
