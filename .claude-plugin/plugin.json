@@ -1,13 +1,13 @@
 {
   "name": "greenlight",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Greenlight's stoplight beside the chat, and your sessions told when builds start and finish",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Meddling Idiot Software",
     "url": "https://meddlingidiot.com"
   },
-  "icon": "./assets/mascot.png",
+  "icon": "./.claude-plugin/icon.png",
   "license": "MIT",
   "homepage": "https://meddlingidiot.com/greenlight",
   "documentationUrl": "https://github.com/meddlingidiot/MeddlingIdiot.Greenlight.ClaudePlugin#readme",

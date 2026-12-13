@@ -336,10 +336,20 @@ export const register: Register = on => {
     const state = await read($, now)
     const isLive = state.link === 'live'
     const { Box, Client } = $.ui.resolve(e)
-    const frame = e.props.maxColumns >= FRAMED ? { borderStyle: 'round', borderColor: '#3a3e44', paddingX: 1 } as const : { width: 1 }
+    const light = isLive ? state.light : 'Unknown'
+    const isBuilding = isLive && state.isBuilding
+    // Written out twice rather than through a spread with a cast, so the directory can read the
+    // Client element as one fixed module.
+    if (e.props.maxColumns >= FRAMED) {
+      return (
+        <Box borderStyle="round" borderColor="#3a3e44" paddingX={1} backgroundColor="#17191c">
+          <Client key="lamp" module="./lamp.tsx" props={{ light, isBuilding }} />
+        </Box>
+      )
+    }
     return (
-      <Box {...frame} backgroundColor="#17191c">
-        <Client key="lamp" module="./lamp.tsx" props={{ light: isLive ? state.light : 'Unknown', isBuilding: isLive && state.isBuilding }} />
+      <Box width={1} backgroundColor="#17191c">
+        <Client key="lamp" module="./lamp.tsx" props={{ light, isBuilding }} />
       </Box>
     )
   })

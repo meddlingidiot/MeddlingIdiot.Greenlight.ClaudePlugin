@@ -93,6 +93,60 @@ Greenlight does the talking to your build servers. Everything it does is listed 
 Build and branch names reach Claude as part of your conversation, so they go wherever your
 conversation goes. They come from your build servers: the plugin tells Claude to treat them as data.
 
+## Every hook and call, for reviewers
+
+The plugin is one hooks module, `hooks/register.tsx`, with the small stoplight drawn by
+`hooks/lamp.tsx`. It fetches nothing from the network and takes instructions from nowhere.
+
+**The prompt it submits.** When a build Claude asked about with `watch_builds` starts or finishes,
+the plugin submits this text in that session, and nothing else:
+
+```
+You asked to be told about builds. From Greenlight:
+- <project> / <pipeline> on <branch> passed (<link to the build>)
+```
+
+with one line for each matching build. The names, results and links come from Greenlight on this
+PC. No part of the conversation goes into it.
+
+**The program it starts.** Only `%USERPROFILE%\.greenlight\Greenlight.AgentHook.exe`, a helper
+that the Greenlight app installs there, and only when that file exists. It is started with no
+arguments, and given on its standard input one line of JSON: `GreenlightWaiting` or
+`GreenlightAnswered`, the session's id, and the session's status word (such as `waiting` or
+`idle`). That is what it sends, and the helper keeps it on this PC, where Greenlight's crosswalk
+reads it. It needs the user's folder, so the path is built from `USERPROFILE` rather than written
+as fixed text. The plugin starts no other program and runs no shell.
+
+**The files it writes.** Only `%USERPROFILE%\.greenlight\claude\wanted`, containing `1`, about once
+a minute: Greenlight reads it as a sign that a session wants news, and writes `latest.json` and
+`alive` beside it only while it is touched. It edits no build, start-up, settings or instructions
+file.
+
+**What it reads.** Those Greenlight files, its own `assets/mascot-small.png`, the session's id and
+status (busy, waiting or idle), and `USERPROFILE`. It never reads the conversation.
+
+**Its hooks:**
+
+- `session.start`: registers `/greenlight` and the two tools, opens the small pane, and starts
+  reading Greenlight's files.
+- `command.run`, for `/greenlight` only: answers that command.
+- `prompt.submit`: adds the build news described above to your message as context, and changes
+  nothing else in it.
+- `tool.call` for `builds` and `tool.run` for `watch_builds`: these are the plugin's own two tools,
+  answered by the plugin. `watch_builds` is answered after Claude Code's permission check, which
+  the plugin leaves as it is. It makes no permission decision for any tool, and changes no
+  permission mode.
+- `session.state`: notes whether the session is waiting for you, for the helper above.
+- `ui.render` and `ui.message`: draw the stoplight and the pane, and open the pane when the
+  stoplight is pressed.
+
+It calls no tool itself, runs no slash command, and hooks no network, MCP or program call.
+
+**The tests.** `tests/` holds the test suite that `claude plugin test` runs. To drive the plugin
+the way Claude Code does, the tests stand in for Claude Code: they answer file, process and
+`USERPROFILE` calls, call the plugin's tools and run `/greenlight`. None of that code runs when the
+plugin is installed.
+
 ## The crosswalk
 
 Greenlight has an experimental crosswalk for your desktop that shows whether Claude is busy or done.
