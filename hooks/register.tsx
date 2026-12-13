@@ -335,23 +335,14 @@ export const register: Register = on => {
   on('ui.render', { component: 'BesidePrompt', surface: 'desktop' }, async ($, e) => {
     const state = await read($, now)
     const isLive = state.link === 'live'
-    const { Box, Client } = $.ui.resolve(e)
-    const light = isLive ? state.light : 'Unknown'
-    const isBuilding = isLive && state.isBuilding
-    // Written out twice rather than through a spread with a cast, so the directory can read the
-    // Client element as one fixed module.
+    const { Box } = $.ui.resolve(e)
+    // A string tag through the global factory, with one fixed module, which is how the plugin
+    // directory reads which surface module the mod loads.
+    const lamp = h('Client', { key: 'lamp', module: './lamp.tsx', props: { light: isLive ? state.light : 'Unknown', isBuilding: isLive && state.isBuilding } })
     if (e.props.maxColumns >= FRAMED) {
-      return (
-        <Box borderStyle="round" borderColor="#3a3e44" paddingX={1} backgroundColor="#17191c">
-          <Client key="lamp" module="./lamp.tsx" props={{ light, isBuilding }} />
-        </Box>
-      )
+      return <Box borderStyle="round" borderColor="#3a3e44" paddingX={1} backgroundColor="#17191c">{lamp}</Box>
     }
-    return (
-      <Box width={1} backgroundColor="#17191c">
-        <Client key="lamp" module="./lamp.tsx" props={{ light, isBuilding }} />
-      </Box>
-    )
+    return <Box width={1} backgroundColor="#17191c">{lamp}</Box>
   })
 
   on('ui.message', async ($, e, next) => {

@@ -1,6 +1,6 @@
 {
   "name": "greenlight",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Greenlight's stoplight beside the chat, and your sessions told when builds start and finish",
   "types": "./types/index.d.ts",
   "author": {

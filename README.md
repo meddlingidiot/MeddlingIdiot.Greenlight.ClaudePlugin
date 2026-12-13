@@ -122,7 +122,7 @@ a minute: Greenlight reads it as a sign that a session wants news, and writes `l
 `alive` beside it only while it is touched. It edits no build, start-up, settings or instructions
 file.
 
-**What it reads.** Those Greenlight files, its own `assets/mascot-small.png`, the session's id and
+**What it reads.** Those Greenlight files, its own mascot picture, the session's id and
 status (busy, waiting or idle), and `USERPROFILE`. It never reads the conversation.
 
 **Its hooks:**
